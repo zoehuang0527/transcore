@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>會考積分轉換器</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f5ee;
+    --ink: #20332a;
+    --muted: #52635a;
+    --line: #dce2d6;
+    --paper: #fffefa;
+    --green: #245541;
+    --lime: #dcef96;
+    font: 16px/1.55 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  main { width: min(1050px, calc(100% - 48px)); margin: 44px auto 30px; }
+  .intro { border-top: 4px solid var(--green); padding-top: 22px; }
+  h1 { font-size: clamp(2rem, 6vw, 3.8rem); line-height: 1.12; letter-spacing: -.045em; margin: 0 0 9px; }
+  h2 { font-size: 1.25rem; margin: 0; }
+  p { margin: 0; }
+  .intro p, .hint, .sub, footer { color: var(--muted); }
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 26px 0 17px; }
+  .selector { display: flex; align-items: center; gap: 8px; }
+  .selector label { white-space: nowrap; }
+  label { font-weight: 650; }
+  select, input, button { font: inherit; color: inherit; }
+  select, input { border: 1px solid #a9b9ad; border-radius: 9px; padding: 7px 10px; background: var(--paper); min-height: 40px; }
+  button { border: 1px solid var(--green); background: transparent; border-radius: 9px; padding: 7px 13px; cursor: pointer; min-height: 40px; font-weight: 650; }
+  button:hover { background: #e5ebdf; }
+  .actions { display: flex; gap: 8px; margin-left: auto; }
+  :focus-visible { outline: 3px solid #507b61; outline-offset: 3px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+  .inputs, .results { border-radius: 18px; overflow: hidden; }
+  .inputs { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
+  .inputs > h2 { padding: 17px 19px; }
+  .entry { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 12px; padding: 13px 19px; border-top: 1px solid var(--line); }
+  .entry h3 { margin: 2px 0 0; font-size: 1rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .field { display: grid; gap: 4px; align-content: start; }
+  .field label, .sub, .hint { font-size: .875rem; }
+  .field input, .field select { width: 100%; }
+  .field input[aria-invalid="true"] { border-color: #a13129; }
+  .field .error { color: #92241e; font-size: .82rem; }
+  .check { display: flex; gap: 7px; align-items: center; grid-column: 1 / -1; font-size: .875rem; font-weight: 500; }
+  .check input { min-height: auto; width: 16px; height: 16px; accent-color: var(--green); }
+  [hidden] { display: none !important; }
+  .results { background: var(--paper); border: 1px solid var(--line); }
+  .total { background: var(--green); color: white; padding: 19px; }
+  .total strong { color: var(--lime); font-size: 3.25rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .total p { font-size: .88rem; color: #ecf3ec; }
+  .rule-note { color: var(--muted); border-top: 1px solid var(--line); padding: 11px 19px; font-size: .86rem; }
+  .scope { flex-basis: 100%; }
+  .result-list { margin: 0; padding: 5px 19px; }
+  .result-row { display: grid; grid-template-columns: 1fr 3.4rem 4rem; align-items: center; gap: 6px; padding: 10px 0; }
+  .result-row + .result-row { border-top: 1px solid var(--line); }
+  .result-row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .result-row .grade { text-align: center; font-weight: 750; background: #eaf0e4; border-radius: 6px; padding: 1px 3px; font-size: .86rem; }
+  footer { margin-top: 19px; font-size: .85rem; display: flex; flex-wrap: wrap; gap: 5px 16px; }
+  a { color: #245541; text-underline-offset: 3px; }
+  .sources { flex-basis: 100%; margin-top: 7px; }
+  .sources summary { cursor: pointer; color: var(--green); font-weight: 650; }
+  .sources table { margin-top: 7px; width: min(100%, 34rem); table-layout: fixed; border-collapse: collapse; }
+  .sources th, .sources td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+  @media (max-width: 720px) {
+    main { width: calc(100% - 28px); margin-top: 24px; }
+    .layout { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 420px) {
+    .toolbar { gap: 8px; }
+    .actions { margin-left: 0; }
+    .entry { grid-template-columns: 1fr; gap: 5px; padding: 11px 14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <h1>會考積分轉換器</h1>
+    <p>選擇就學區和會考年度，輸入各科答對題數，即時查看等級與會考積分。</p>
+  </header>
+  <form id="calculator">
+    <div class="toolbar">
+      <div class="selector">
+        <label for="district">就學區</label>
+        <select id="district"></select>
+      </div>
+      <div class="selector">
+        <label for="year">會考年度</label>
+        <select id="year">
+          <option value="115">115 年（2026）</option>
+          <option value="114">114 年（2025）</option>
+          <option value="113">113 年（2024）</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" id="sample">帶入範例</button>
+        <button type="button" id="clear">清空</button>
+      </div>
+    </div>
+    <div class="layout">
+      <section class="inputs" aria-labelledby="input-title">
+        <h2 id="input-title">輸入作答結果</h2>
+        <div id="entries"></div>
+      </section>
+      <section class="results" aria-labelledby="result-title">
+        <div class="total" aria-live="polite" aria-atomic="true">
+          <h2 id="result-title">基北區會考積分</h2>
+          <div><strong id="total">—</strong> <span id="scale">／ 35 分</span></div>
+          <p id="progress">填完五科後顯示合計</p>
+        </div>
+        <dl class="result-list" id="result-list"></dl>
+        <p class="rule-note" id="rule-note"></p>
+      </section>
+    </div>
+  </form>
+  <footer>
+    <a id="reference" target="_blank" rel="noopener">年度等級對照表（PDF）</a>
+    <a id="district-reference" target="_blank" rel="noopener">就學區免試入學規則</a>
+    <p class="scope">試算範圍為一般免試入學的會考基本積分。個別校科加權與違規扣分依簡章辦理。</p>
+    <details class="sources">
+      <summary>各就學區歷年官方計分來源</summary>
+      <table aria-label="一般免試入學會考計分依據">
+        <thead><tr><th scope="col">就學區</th><th scope="col">113 學年度</th><th scope="col">114 學年度</th><th scope="col">115 學年度</th></tr></thead>
+        <tbody id="source-list"></tbody>
+      </table>
+    </details>
+  </footer>
+</main>
+<script>
+  // 各分界依序為 A++、A+、A、B++、B+、B 的最低值。
+  // 英語、數學的加權分界以百分之一分為單位。
+  const years = {
+    115: {
+      chinese: [40, 39, 36, 32, 28, 17],
+      social: [52, 51, 48, 41, 34, 20],
+      science: [47, 46, 43, 36, 29, 19],
+      english: [9814, 9628, 9070, 8230, 6928, 3843],
+      englishExempt: [42, 41, 38, 33, 26, 14],
+      math: [9160, 8570, 7710, 6870, 5940, 3900],
+      source: 'https://school.tc.edu.tw/open-message/193517/get-file/6a1ebe1e6c00552e250b77f7'
+    },
+    114: {
+      chinese: [40, 38, 36, 32, 28, 18],
+      social: [52, 51, 48, 41, 35, 21],
+      science: [48, 46, 43, 36, 29, 18],
+      english: [9814, 9533, 9070, 8321, 7105, 3843],
+      englishExempt: [42, 40, 38, 33, 27, 14],
+      math: [9320, 8570, 7620, 6710, 5940, 4060],
+      source: 'https://www.tyjh.tyc.edu.tw/uploads/1749132066472ho71UhN1.pdf'
+    },
+    113: {
+      chinese: [40, 39, 37, 33, 30, 18],
+      social: [52, 50, 48, 42, 36, 21],
+      science: [48, 47, 44, 37, 30, 19],
+      english: [9814, 9623, 9070, 8230, 7001, 3843],
+      englishExempt: [42, 41, 38, 33, 26, 14],
+      math: [9320, 8640, 7640, 6620, 5690, 3810],
+      source: 'https://www.whjhs.tyc.edu.tw/wp-content/uploads/doc/wh212/113年國中教育會考各科等級加標示與答對題數對照表(MD5).pdf'
+    }
+  };
+
+  // 科目積分依 C、B、B+、B++、A、A+、A++ 排列，寫作依 0–6 級分排列。
+  const seven = [1, 2, 3, 4, 5, 6, 7];
+  const abc = [2, 4, 4, 4, 6, 6, 6];
+  const abcFive = [1, 3, 3, 3, 5, 5, 5];
+  const smallEssay = [0, 0.1, 0.2, 0.4, 0.6, 0.8, 1];
+  const districts = {
+    ttk: {
+      name: '基北區', points: seven, essay: smallEssay,
+      sources: {
+        113: 'https://www.nmjh.tp.edu.tw/wp-content/uploads/doc/nmjh336/113%E5%9F%BA%E5%8C%97%E5%8D%80%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E6%AF%94%E5%BA%8F%E9%A0%85%E7%9B%AE%E7%A9%8D%E5%88%86%E5%B0%8D%E7%85%A7%E8%A1%A8.pdf#page=1',
+        114: 'https://12basic.tp.edu.tw/wp-content/uploads/doc/news/114%E5%AD%B8%E5%B9%B4%E5%BA%A6%E5%9F%BA%E5%8C%97%E5%8D%80%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0.pdf#page=33',
+        115: 'https://12basic.tp.edu.tw/method/%E5%9F%BA%E5%8C%97%E5%8D%80%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8/'
+      }
+    },
+    iln: {
+      name: '宜蘭區', points: [1,2,2.3,2.6,3,3,3],
+      note: '寫作級分另供同分比序。校科可擇至多兩科加權，會考積分以免試入學總積分的三分之一為上限。',
+      sources: {
+        113: 'https://www.tcvs.ilc.edu.tw/uploads/news/add_1702866746_imaIMjfmcR.pdf#page=6',
+        114: 'https://www.ilvs.ilc.edu.tw/ischool/news/attached/17133/1_114%E5%AE%9C%E8%98%AD%E5%8D%80_%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0.pdf#page=24',
+        115: 'https://www.tcvs.ilc.edu.tw/uploads/boxlists/add_1768350910_bf26AAjo9U.pdf#page=24'
+      }
+    },
+    tyc: {
+      name: '桃連區', points: abc, essay: [0,1,2,2,3,3,3],
+      sources: {
+        113: 'https://www.dsjhs.tyc.edu.tw/modules/tadnews/index.php?files_sn=2193&op=tufdl#page=8',
+        114: 'https://www.rpjhs.tyc.edu.tw/uploads/neilmfdcms/types1/3file/file/3607_2_114%E5%AD%B8%E5%B9%B4%E5%BA%A6%E6%A1%83%E9%80%A3%E5%8D%80%E9%AB%98%E4%B8%AD%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E5%A4%9A%E5%85%83%E6%8E%A1%E8%A8%88%E4%B8%80%E8%A6%BD%E8%A1%A82.pdf#page=8',
+        115: 'https://12basic.tyc.edu.tw/news/48693'
+      }
+    },
+    hhm: {
+      name: '竹苗區', points: abc,
+      sources: {
+        113: 'https://www.kfsh.hc.edu.tw/uploads/article/15203/20240427085059.pdf#page=27',
+        114: 'https://www.sggs.hc.edu.tw/wp-content/uploads/doc/ching1220/114%E5%AD%B8%E5%B9%B4%E5%BA%A6%E7%AB%B9%E8%8B%97%E5%8D%80%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0.pdf#page=26',
+        115: 'https://school.tc.edu.tw/open-message/064547/get-file/696a00bcedef83fb200aae9d.pdf#page=25'
+      }
+    },
+    ct: {
+      name: '中投區', points: abc,
+      note: '寫作級分納入同分比序用的會考總積點。上方顯示五科會考積分。',
+      sources: {
+        113: 'https://school.tc.edu.tw/open-message/064519/get-file/65d54ca0f49ddb1dc9767437.pdf#page=19',
+        114: 'https://school.tc.edu.tw/open-message/064549/get-file/67456bcb8022c42841217942.pdf#page=7',
+        115: 'https://krjh.tc.edu.tw/var/file/150/1150/img/1837/274159925.pdf#page=7'
+      }
+    },
+    chc: {
+      name: '彰化區', points: [3,4,5,6,7,8,9],
+      sources: {
+        113: 'https://mljh.chc.edu.tw/storage/074511/posts/7440/files/113%E5%AD%B8%E5%B9%B4%E5%BA%A6%E7%AC%AC%E4%B8%80%E5%AD%B8%E6%9C%9F%E8%A6%AA%E8%81%B7%E6%95%99%E8%82%B2%E6%9A%A8%E7%8F%AD%E7%B4%9A%E5%AE%B6%E9%95%B7%E6%9C%83%E8%A6%AA%E8%81%B7%E6%89%8B%E5%86%8A%E5%85%A7%E9%A0%81.pdf#page=19',
+        114: 'https://fyjhs.chc.edu.tw/storage/074517/open_files/%E6%9C%83%E8%80%83%E5%B0%88%E5%8D%80/114%20%E5%AD%B8%E5%B9%B4%E5%BA%A6%E5%BD%B0%E5%8C%96%E5%8D%80%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E6%AF%94%E5%BA%8F%E9%A0%85%E7%9B%AE%E7%A9%8D%E5%88%86%E5%B0%8D%E7%85%A7%E8%A1%A8.pdf#page=1',
+        115: 'https://web1.hshs.chc.edu.tw/ezfiles/1/1001/attach/42/pta_27312_5908194_24345.pdf#page=6'
+      }
+    },
+    ylc: {
+      name: '雲林區', points: [2,4,4.5,5,6,6,6],
+      note: '寫作級分換成等級標示，與五科標示一起用於同分比序。',
+      sources: {
+        113: 'https://www.ytjh.ylc.edu.tw/archive/recruit/item/%E8%A8%BB%E5%86%8A%E7%B5%84/%E5%85%8D%E8%A9%A6/113%E9%9B%B2%E6%9E%97%E5%8D%80_%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0_%E6%A0%B8%E5%AE%9A%E7%89%88.pdf#page=16',
+        114: 'https://www.hlvs.ylc.edu.tw/wp-content/uploads/sites/61/2025/01/114%E5%AD%B8%E5%B9%B4%E5%BA%A6%E9%9B%B2%E6%9E%97%E5%8D%80-%E5%A4%A7%E5%85%8D%E7%B0%A1%E7%AB%A0-1.pdf#page=16',
+        115: 'https://www.ynhs.ylc.edu.tw/archive/news/item/%E6%95%99%E5%8B%99%E8%99%95/%E8%A8%BB%E5%86%8A%E7%B5%84/%E5%8D%87%E5%AD%B8/115%E5%AD%B8%E5%B9%B4%E5%BA%A6%E9%9B%B2%E6%9E%97%E5%8D%80%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0-%E5%85%AC%E5%91%8A%E7%89%88.pdf#page=19'
+      }
+    },
+    cyc: {
+      name: '嘉義區', points: abcFive, essay: [0,1,1,1.5,1.5,2,2],
+      sources: {
+        113: 'https://eduweb.cy.edu.tw/module/news/news_updata/cyjhu004/082711_113%E5%AD%B8%E5%B9%B4%E5%BA%A6%E5%98%89%E7%BE%A9%E5%8D%80%E9%AB%98%E4%B8%AD%E8%81%B7%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0.pdf#page=1',
+        114: 'https://www.spjh.cyc.edu.tw/modules/tad_uploader/index.php?cat_sn=24&cfsn=126&fn=114%25E5%25B9%25B4%25E5%2598%2589%25E7%25BE%25A9%25E5%258D%2580%25E5%2585%258D%25E8%25A9%25A6%25E5%2585%25A5%25E5%25AD%25B8%25E7%25B0%25A1%25E7%25AB%25A0%25EF%25BC%2588114.01.14%25E6%25A0%25B8%25E5%25AE%259A%25E7%2589%2588%25EF%25BC%2589.pdf&op=dlfile#page=11',
+        115: 'https://www.chsh.cy.edu.tw/attachments/article/4397/1.pdf#page=9'
+      }
+    },
+    tn: {
+      name: '臺南區', points: seven, essay: smallEssay,
+      sources: {
+        113: 'https://tcsh.tn.edu.tw/files/teaching_affairs/112/112-D05.pdf#page=91',
+        114: 'https://www.tcsh.tn.edu.tw/files/teaching_affairs/113/114-D05-m20250414.pdf#page=109',
+        115: 'https://www.tcsh.tn.edu.tw/files/teaching_affairs/114/115-D05.pdf#page=109'
+      }
+    },
+    kh: {
+      name: '高雄區', points: abc,
+      sources: {
+        113: 'https://www.lhjh.kh.edu.tw/upload/204/101_27707/39837665_11330436000_ATT1.pdf#page=1',
+        114: 'https://www.qtm.kh.edu.tw/upload/28/101_952/114%E5%B9%B4%E9%AB%98%E9%9B%84%E5%B8%82%E8%B6%85%E9%A1%8D%E6%AF%94%E5%BA%8F%E9%A0%85%E7%9B%AE%E6%8E%A1%E8%A8%88%E8%AA%AA%E6%98%8E.pdf#page=1',
+        115: 'https://www.kusjh.kh.edu.tw/files/shares/15%E9%AB%98%E9%9B%84%E5%B8%82_115%E5%AD%B8%E5%B9%B4%E5%BA%A6%E9%AB%98%E9%9B%84%E5%8D%80%E9%81%A9%E6%80%A7%E5%85%A5%E5%AD%B8%E5%AE%A3%E5%B0%8E%E6%89%8B%E5%86%8A.pdf#page=14'
+      }
+    },
+    ptc: {
+      name: '屏東區', points: [1,3,3.5,4,5,5,5], essay: [0,0,0,0.5,0.5,1,1], cap: 25,
+      sources: {
+        113: 'https://www.dghs.ptc.edu.tw/uploads/1695695693362MB85hDXH.pdf#page=2',
+        114: 'https://www.wljh.ptc.edu.tw/uploads/1733295328394nF1AqMZP.pdf#page=4',
+        115: 'https://www.dghs.ptc.edu.tw/uploads/1768444636770JVjjUEJ9.pdf#page=55'
+      }
+    },
+    hlc: {
+      name: '花蓮區', points: [2,3,4,5,6,6,6],
+      note: '寫作級分另供同分比序。校科可擇至多兩科加權，會考積分以免試入學總積分的三分之一為上限。',
+      sources: {
+        113: 'https://xc.hlc.edu.tw/~fles_www/uploads/tadnews/file/nsn_31_3_hd4.pdf#page=14',
+        114: 'https://www.chvs.hlc.edu.tw/ischool/news/attached/1140/114%25E5%25AD%25B8%25E5%25B9%25B4%25E5%25BA%25A6%25E8%258A%25B1%25E8%2593%25AE%25E5%258D%2580%25E9%25AB%2598%25E7%25B4%259A%25E4%25B8%25AD%25E7%25AD%2589%25E5%25AD%25B8%25E6%25A0%25A1%25E5%2585%258D%25E8%25A9%25A6%25E5%2585%25A5%25E5%25AD%25B8%25E7%25B0%25A1%25E7%25AB%25A0.pdf#page=16',
+        115: 'https://www.hla.hlc.edu.tw/ischool/news/attached/15294/115%E5%85%8D%E8%A9%A6_%E7%B0%A1%E7%AB%A0.pdf#page=1'
+      }
+    },
+    ttf: {
+      name: '臺東區', points: [1,3,3,3,6,6,6],
+      sources: {
+        113: 'https://www.ntpehs.ttct.edu.tw/wp-content/uploads/sites/71/2023/09/%E8%87%BA%E6%9D%B1%E5%8D%80113%E5%AD%B8%E5%B9%B4%E5%BA%A6%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E4%BD%9C%E6%A5%AD%E8%A6%81%E9%BB%9E-1.pdf#page=7',
+        114: 'https://www.ntpehs.ttct.edu.tw/wp-content/uploads/sites/71/2024/09/%E8%87%BA%E6%9D%B1%E5%8D%80114%E5%AD%B8%E5%B9%B4%E5%BA%A6%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E4%BD%9C%E6%A5%AD%E8%A6%81%E9%BB%9E.pdf#page=7',
+        115: 'https://www.tscvs.ttct.edu.tw/ischool/public/resource_view/open.php?file=ce79114bd76063caa4cbff1ace203da5.pdf#page=6'
+      }
+    },
+    phc: {
+      name: '澎湖區', points: abcFive,
+      sources: {
+        113: 'https://www.penghu.gov.tw/uploaddowndoc?file=govpaper/202311131552570.pdf&filedisplay=%E6%BE%8E%E6%B9%96%E7%B8%A3%E6%94%BF%E5%BA%9C%E5%85%AC%E5%A0%B1112%E5%B9%B4%E7%AC%AC11%E6%9C%9F.pdf&flag=pdf',
+        114: 'https://www.mksh.phc.edu.tw/wp-content/uploads/sites/99/2025/01/%E8%A8%BB%E5%86%8A-114%E5%AD%B8%E5%B9%B4%E5%BA%A6%E6%BE%8E%E6%B9%96%E5%8D%80%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E7%B0%A1%E7%AB%A0.pdf#page=16',
+        115: 'https://www.phmhs.phc.edu.tw/Page/efa/cmsdetail/448/簡章'
+      }
+    },
+    km: {
+      name: '金門區', points: [1,3,3.5,3.75,4,4,4],
+      sources: {
+        113: 'https://cnjh.km.edu.tw/var/file/3/1003/attach/94/pta_8581_6825799_89916.pdf#page=10',
+        114: 'https://www.kmvs.km.edu.tw/ischool/news/attached/22979/114%E5%85%8D%E8%A9%A6%E5%85%A5%E5%AD%B8%E6%AF%94%E5%BA%8F%E9%A0%85%E7%9B%AE%E7%A9%8D%E5%88%86%E8%A1%A8.pdf#page=1',
+        115: 'https://www.km.edu.tw/ischool/publish_page/0/?nid=9342'
+      }
+    }
+  };
+
+  const grades = ['', 'C', 'B', 'B+', 'B++', 'A', 'A+', 'A++'];
+  const subjects = [
+    { key: 'chinese', name: '國文', fields: [['chinese', '答對題數', 42]] },
+    { key: 'english', name: '英語', fields: [['reading', '閱讀答對題數', 43], ['listening', '聽力答對題數', 21]] },
+    { key: 'math', name: '數學', fields: [['multiple', '選擇題答對題數', 25], ['written', '非選擇題合計級分', 6]] },
+    { key: 'social', name: '社會', fields: [['social', '答對題數', 54]] },
+    { key: 'science', name: '自然', fields: [['science', '答對題數', 50]] },
+    { key: 'essay', name: '寫作', fields: [] }
+  ];
+
+  const byId = (id) => document.getElementById(id);
+  const form = byId('calculator');
+  const yearSelect = byId('year');
+  const districtSelect = byId('district');
+  districtSelect.innerHTML = Object.entries(districts)
+    .map(([id, district]) => `<option value="${id}">${district.name}</option>`).join('');
+  byId('source-list').innerHTML = Object.values(districts).map(district => `
+    <tr>
+      <th scope="row">${district.name}</th>
+      ${Object.entries(district.sources).map(([year, url]) => `
+        <td><a href="${url.replaceAll('&', '&amp;')}" aria-label="${district.name} ${year} 學年度官方計分依據" target="_blank" rel="noopener">查閱</a></td>`
+      ).join('')}
+    </tr>`
+  ).join('');
+
+  function renderField([id, label, max], subject) {
+    return `<div class="field" id="${id}-field">
+      <label id="${id}-label" for="${id}">${label}</label>
+      <input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" step="1"
+        placeholder="0–${max}" aria-labelledby="${subject}-heading ${id}-label" aria-describedby="${id}-error">
+      <span class="error" id="${id}-error" hidden>請輸入 0–${max} 的整數</span>
+    </div>`;
+  }
+
+  byId('entries').innerHTML = subjects.map(({key, name, fields}) => `
+    <section class="entry" aria-labelledby="${key}-heading">
+      <h3 id="${key}-heading">${name}</h3>
+      <div class="fields">
+        ${fields.map(field => renderField(field, key)).join('')}
+        ${key === 'english' ? '<label class="check"><input type="checkbox" id="exempt">經核准免考英語聽力</label>' : ''}
+        ${key === 'essay' ? `<div class="field">
+          <label for="essay">寫作級分</label>
+          <select id="essay" aria-describedby="rule-note">
+            <option value="">未填（選填）</option>
+            ${[0, 1, 2, 3, 4, 5, 6].map(level => `<option value="${level}">${level} 級分</option>`).join('')}
+          </select>
+        </div>` : ''}
+      </div>
+    </section>`).join('');
+
+  byId('result-list').innerHTML = subjects.map(({key, name}) => `
+    <div class="result-row">
+      <dt>${name}</dt>
+      <dd class="grade" id="${key}-grade">—</dd>
+      <dd id="${key}-points">—</dd>
+    </div>`).join('');
+
+  function readNumber(id) {
+    const input = byId(id);
+    if (input.disabled) return null;
+    const invalid = !input.validity.valid;
+    input.setAttribute('aria-invalid', String(invalid));
+    byId(id + '-error').hidden = !invalid;
+    return invalid || input.value === '' ? null : input.valueAsNumber;
+  }
+
+  function convert(score, cutoffs) {
+    if (score === null) return null;
+    const index = cutoffs.findIndex(cutoff => score >= cutoff);
+    return index === -1 ? 1 : 7 - index;
+  }
+
+  function calculate(values, year, exempt) {
+    const { chinese, social, science, reading, listening, multiple, written } = values;
+    const englishScore = reading === null || listening === null ? null
+      : Math.round((reading * 8000 * 21 + listening * 2000 * 43) / (43 * 21));
+    const mathScore = multiple === null || written === null ? null
+      : multiple * 340 + written * 250;
+    return {
+      chinese: convert(chinese, year.chinese),
+      english: exempt ? convert(reading, year.englishExempt) : convert(englishScore, year.english),
+      math: convert(mathScore, year.math),
+      social: convert(social, year.social),
+      science: convert(science, year.science)
+    };
+  }
+
+  function update() {
+    const selectedYear = Number(yearSelect.value);
+    const year = years[selectedYear];
+    const district = districts[districtSelect.value];
+    const exempt = byId('exempt').checked;
+    const listening = byId('listening');
+    listening.disabled = exempt;
+    byId('listening-field').hidden = exempt;
+    byId('reference').href = year.source;
+    byId('reference').textContent = selectedYear + ' 年等級對照表（PDF）';
+    byId('district-reference').href = district.sources[selectedYear];
+    byId('district-reference').textContent = district.name + ' ' + selectedYear + ' 學年度官方計分依據';
+    byId('result-title').textContent = district.name + '會考積分';
+
+    const values = Object.fromEntries(subjects.flatMap(subject =>
+      subject.fields.map(([id]) => [id, readNumber(id)])
+    ));
+    const subjectGrades = calculate(values, year, exempt);
+    const finishedScores = [];
+    for (const [subject, grade] of Object.entries(subjectGrades)) {
+      const points = grade === null ? null : district.points[grade - 1];
+      byId(subject + '-grade').textContent = grade === null ? '—' : grades[grade];
+      byId(subject + '-points').textContent = points === null ? '—' : points + ' 分';
+      if (points !== null) finishedScores.push(points);
+    }
+
+    const essay = byId('essay').value;
+    const hasEssay = essay !== '';
+    const includesEssay = hasEssay && Boolean(district.essay);
+    const essayPoints = includesEssay ? district.essay[Number(essay)] : 0;
+    byId('essay-grade').textContent = hasEssay ? essay + ' 級' : '—';
+    byId('essay-points').textContent = includesEssay ? essayPoints + ' 分' : '—';
+
+    const complete = finishedScores.length === 5;
+    const subtotal = finishedScores.reduce((sum, points) => sum + points, essayPoints);
+    const total = Math.min(district.cap ?? Infinity, Math.round(subtotal * 100) / 100);
+    const max = district.cap ?? (5 * Math.max(...district.points) + (includesEssay ? Math.max(...district.essay) : 0));
+    byId('total').textContent = complete ? total : '—';
+    byId('scale').textContent = '／ ' + max + ' 分';
+    const totalLabel = includesEssay ? '五科與寫作合計' : '五科合計';
+    byId('progress').textContent = complete ? totalLabel : '已完成 ' + finishedScores.length + '／5 科，填完五科後顯示合計';
+
+    let note = district.note ?? '寫作級分另供同分比序。';
+    if (district.cap) {
+      note = '五科與寫作加總，最高採計 ' + district.cap + ' 分。';
+    } else if (district.essay) {
+      note = '寫作選填，最高可加 ' + Math.max(...district.essay) + ' 分。';
+    }
+    byId('rule-note').textContent = note;
+  }
+
+  form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  byId('clear').addEventListener('click', () => {
+    const year = yearSelect.value;
+    const district = districtSelect.value;
+    form.reset();
+    yearSelect.value = year;
+    districtSelect.value = district;
+    update();
+    byId('chinese').focus();
+  });
+  byId('sample').addEventListener('click', () => {
+    const example = { chinese: 38, reading: 40, listening: 18, multiple: 22, written: 4, social: 49, science: 45, essay: 5 };
+    byId('exempt').checked = false;
+    for (const [id, value] of Object.entries(example)) byId(id).value = value;
+    update();
+  });
+  update();
+</script>
+</body>
+</html>
